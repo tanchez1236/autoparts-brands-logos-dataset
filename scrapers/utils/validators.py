@@ -103,6 +103,7 @@ def validate_image_file(
     image_path: str | Path,
     min_size: tuple[int, int] = (64, 64),
     allowed_formats: Iterable[str] | None = None,
+    skip_logo_heuristic: bool = False,
 ) -> tuple[bool, list[str]]:
     path = Path(image_path)
     if not path.exists():
@@ -112,4 +113,9 @@ def validate_image_file(
         return False, [f"extension no soportada: {path.suffix}"]
 
     raw_bytes = path.read_bytes()
-    return validate_image_bytes(raw_bytes, min_size=min_size, allowed_formats=allowed_formats)
+    return validate_image_bytes(
+        raw_bytes,
+        min_size=min_size,
+        allowed_formats=allowed_formats,
+        skip_logo_heuristic=skip_logo_heuristic,
+    )

@@ -239,8 +239,8 @@ python tools/generate_data.py \
 # Count images by brand and sync metadata counters
 python tools/count.py --dataset-dir dataset --sync-metadata
 
-# Verify each brand has at least one valid image
-python tools/verify.py --brands-file brands-list.txt --dataset-dir dataset
+# Verify each brand has a valid published original
+python tools/verify.py --brands-file brands-list.txt --logos-dir logos
 
 # Add or update a brand logo
 python tools/manage_logos.py --action add --brand "Bosch" --logo /path/to/logo.png --generate-data
@@ -271,7 +271,7 @@ reviewed and integrated cleanly.
 4. Run validation tools before opening a PR:
 
 ```bash
-python tools/verify.py --brands-file brands-list.txt --dataset-dir dataset
+python tools/verify.py --brands-file brands-list.txt --logos-dir logos
 python tools/dedupe.py --dataset-dir dataset --threshold 4
 ```
 

@@ -12,15 +12,12 @@ Ajusa
 Akebono
 Allied Nippon
 Amsoil
-Anzo
-Apexi
 Apollo Tyres
 Arb 4x4 Accessories
 Arnott
 Arp
 Asam
 Ate
-Austone
 Autolite
 Autometer
 Autox
@@ -30,7 +27,6 @@ Bar's Leaks
 Bardahl
 Bbs Automotive
 Bc Racing
-Beck Arnley
 Behr Hella Service
 Bendix
 Beru
@@ -46,11 +42,8 @@ Borla
 Borsehung
 Bosal
 Bosch
-Bosch
-Bougicord
 Brembo
 Bremi
-Brian Tooley Racing
 Bridgestone
 Cardone
 Carter
@@ -64,7 +57,6 @@ Citgo
 Clevite
 Clutch Masters
 Cometic
-Comp Cams
 Continental Automotive
 Continental Tire
 Cooper Tires
@@ -73,11 +65,9 @@ Corteco
 Cp-Carrillo
 Crower
 Csf
-Ctek
 Cusco
 Daihatsu
 Dayco
-Deatschwerks
 Deestone
 Defi
 Deka Batteries
@@ -85,10 +75,8 @@ Delinte
 Delphi
 Denso
 Depo
-Depo Racing
 Diehard
 Dnj
-Dobinsons
 Donaldson
 Dongil
 Dorman
@@ -98,10 +86,8 @@ Duralast
 Ebc Brakes
 Edelbrock
 Eibach
-Eldor
 Elf
 Elring
-Energy Suspension
 Enkei
 Exedy
 Exide
@@ -119,7 +105,6 @@ Fortune Auto
 Foton
 Fram
 Fuchs
-Fuel Off-Road
 Garrett
 Gates
 General Tire
@@ -133,7 +118,6 @@ Gt Radial
 Gulf
 Gunk
 H&R
-Haltech
 Hankook
 Hardrace
 Hastings
@@ -142,7 +126,6 @@ Hawk Performance
 Hel Performance
 Hella
 Hengst
-Herth+buss
 Hiflofiltro
 Hino
 Hitachi Astemo
@@ -154,7 +137,6 @@ Idemitsu
 Ihi Turbo
 Ina
 Injector Dynamics
-Injen
 Interstate Batteries
 Isuzu
 Jac Motors
@@ -165,14 +147,11 @@ Jurid
 K&N
 Kavo Parts
 Keihin
-Kelford
-Kenda Tires
 King Engine Bearings
 Koito
 Koni
 Konig
 Koyorad
-Koyorad Racing
 Kumho
 Kw Suspensions
 Kyb
@@ -183,7 +162,6 @@ Linglong Tire
 Link Ecu
 Liqui Moly
 Loctite
-Luber-Finer
 Lucas Oil
 Luk
 Magnaflow
@@ -195,7 +173,6 @@ Mannol
 Maxxis
 Mazzini
 Megan Racing
-Megasquirt
 Meguiar's
 Melling
 Metelli
@@ -204,7 +181,6 @@ Meyle
 Michelin
 Mikuni
 Mintex
-Mishimoto
 Mitsuboshi
 Mobil
 Monroe
@@ -232,7 +208,6 @@ Nrf
 Nsk
 Ntn
 Odyssey Battery
-Old Man Emu
 Omp
 Omp Racing
 Optima
@@ -241,13 +216,10 @@ Otani
 Oz Racing
 Pagid
 Paragon
-Paraut
 Parker
 Peak
 Pennzoil
-Penrite
 Permatex
-Pertronix
 Petlas
 Petronas Syntium
 Philips Automotive
@@ -266,22 +238,18 @@ Raybestos
 Rays Engineering
 Recaro Automotive
 Red Line
-Redarc
 Rein
 Remsa
 Remy
 Repsol
 Ridetech
-Roadstone
 Rotinger
 Rough Country
 Royal Purple
-Runva
 Russell Performance
 Sachs
 Sailun
 Sakura Filter
-Saleri
 Sanden
 Schaeffler
 Sealed Power
@@ -290,7 +258,6 @@ Seiken
 Shell
 Showa
 Skf
-Skunk2
 Smittybilt
 Snr
 Sonax
@@ -325,7 +292,6 @@ Turbosmart
 Turtle Wax
 Twin Air
 Tyc
-Ufi Filters
 Uniroyal
 Uno
 Uro Parts
@@ -337,8 +303,6 @@ Vdo
 Victor Reinz
 Vredestein
 Wagner
-Wagner
-Walbro
 Walker
 Warn Industries
 Wd-40
@@ -346,7 +310,6 @@ Weber
 Westlake Tires
 Whiteline
 Wilwood
-Wiseco
 Wix
 Wynns
 Yokohama

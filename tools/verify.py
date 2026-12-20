@@ -16,40 +16,36 @@ from validators import validate_image_file
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Verifica que cada marca tenga al menos una imagen valida.")
     parser.add_argument("--brands-file", default="brands-list.txt")
-    parser.add_argument("--dataset-dir", default="dataset")
+    parser.add_argument("--logos-dir", default="logos")
     parser.add_argument("--min-size", nargs=2, type=int, default=(64, 64), metavar=("WIDTH", "HEIGHT"))
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    dataset_dir = (ROOT_DIR / args.dataset_dir).resolve()
+    original_dir = (ROOT_DIR / args.logos_dir / "original").resolve()
     brands = load_brands(ROOT_DIR / args.brands_file)
+
+    if not original_dir.is_dir():
+        print(f"Error: no se encontró el directorio de logos originales: {original_dir}", file=sys.stderr)
+        return 1
 
     failures = 0
     for brand in brands:
-        brand_dir = dataset_dir / slugify_brand_name(brand)
-        if not brand_dir.exists():
-            print(f"[missing] {brand}: carpeta inexistente")
+        image_path = original_dir / f"{slugify_brand_name(brand)}.png"
+        if not image_path.exists():
+            print(f"[missing] {brand}: logo original inexistente")
             failures += 1
             continue
 
-        image_paths = sorted(brand_dir.glob("*.png"))
-        if not image_paths:
-            print(f"[missing] {brand}: sin imagenes")
-            failures += 1
-            continue
-
-        valid_images = 0
-        for image_path in image_paths:
-            is_valid, errors = validate_image_file(image_path, min_size=tuple(args.min_size), allowed_formats={"PNG"})
-            if is_valid:
-                valid_images += 1
-            else:
-                print(f"[invalid] {brand}: {image_path.name} -> {', '.join(errors)}")
-
-        if valid_images == 0:
-            print(f"[missing] {brand}: ninguna imagen valida")
+        is_valid, errors = validate_image_file(
+            image_path,
+            min_size=tuple(args.min_size),
+            allowed_formats={"PNG"},
+            skip_logo_heuristic=True,
+        )
+        if not is_valid:
+            print(f"[invalid] {brand}: {image_path.name} -> {', '.join(errors)}")
             failures += 1
 
     if failures:

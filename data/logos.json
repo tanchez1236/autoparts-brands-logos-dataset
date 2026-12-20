@@ -9261,6 +9261,15 @@
     }
   },
   {
+    "name": "Uno",
+    "slug": "uno",
+    "image": {
+      "thumb": "https://raw.githubusercontent.com/tanchez1236/autoparts-brands-logos-dataset/master/logos/thumb/uno.png",
+      "optimized": "https://raw.githubusercontent.com/tanchez1236/autoparts-brands-logos-dataset/master/logos/optimized/uno.png",
+      "original": "https://raw.githubusercontent.com/tanchez1236/autoparts-brands-logos-dataset/master/logos/original/uno.png"
+    }
+  },
+  {
     "name": "Uro Parts",
     "slug": "uro-parts",
     "image": {

@@ -56,6 +56,7 @@ autoparts-brands-logos-dataset/
 │       ├── downloader.py
 │       └── validators.py
 └── tools/
+    ├── dataset_manager.py   # helpers de slugs, metadata y sincronización
     ├── process_logos.py
     ├── generate_data.py
     ├── manage_logos.py
@@ -68,6 +69,15 @@ autoparts-brands-logos-dataset/
     ├── dedupe.py
     └── verify.py
 ```
+
+## Fuente de verdad
+
+`dataset/<slug>/` es la fuente de verdad. Una carpeta representa una marca,
+aunque todavía no tenga imagen. `brands-list.txt` se deriva automáticamente
+desde esas carpetas y no debe editarse manualmente.
+
+Las variantes de `logos/` y `data/logos.json` son archivos generados. El gestor
+web mantiene esas capas sincronizadas y publica los cambios mediante Git.
 
 ## Gestor web de logos
 
@@ -108,11 +118,13 @@ Qué permite hacer:
 - **Quitar el logo** de una marca (la marca se mantiene) o **eliminar la marca**
   completa.
 - Filtrar las marcas **sin logo**.
+- **Publicar cambios**: crea un commit con los cambios del dataset y lo sube a
+  la rama actual de GitHub.
 
 Cada cambio mantiene sincronizadas todas las capas del dataset:
 `dataset/<slug>/logo.png`, `logos/{original,optimized,thumb}/<slug>.png`,
-`brands-list.txt` y `data/logos.json`. Después solo queda revisar y subir los
-cambios con git.
+`brands-list.txt` y `data/logos.json`. El botón "Publicar cambios" valida el
+resultado, crea el commit y hace push a la rama actual.
 
 ## Recortar los logos existentes
 
@@ -157,7 +169,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Full Pipeline
+## Pipeline heredado
+
+Los scrapers y las herramientas de generación inicial se conservan para
+mantenimiento histórico. El flujo actual de creación y actualización es el
+gestor web.
 
 ### 1. Scrape logos from auto parts websites
 
@@ -239,8 +255,8 @@ python tools/generate_data.py \
 # Count images by brand and sync metadata counters
 python tools/count.py --dataset-dir dataset --sync-metadata
 
-# Verify each brand has a valid published original
-python tools/verify.py --brands-file brands-list.txt --logos-dir logos
+# Verify source-of-truth and published consistency
+python tools/verify.py
 
 # Add or update a brand logo
 python tools/manage_logos.py --action add --brand "Bosch" --logo /path/to/logo.png --generate-data
@@ -271,8 +287,10 @@ reviewed and integrated cleanly.
 4. Run validation tools before opening a PR:
 
 ```bash
-python tools/verify.py --brands-file brands-list.txt --logos-dir logos
-python tools/dedupe.py --dataset-dir dataset --threshold 4
+python -m unittest discover -s tests -p "test_*.py" -v
+python tools/generate_data.py --output /tmp/logos.json --quiet
+cmp data/logos.json /tmp/logos.json
+python tools/verify.py
 ```
 
 5. Open a Pull Request with a clear summary of what changed.

@@ -32,11 +32,13 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT_DIR / "tools"
 UTILS_DIR = ROOT_DIR / "scrapers" / "utils"
-if str(UTILS_DIR) not in sys.path:
-    sys.path.insert(0, str(UTILS_DIR))
+for path in (str(TOOLS_DIR), str(UTILS_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from downloader import read_metadata, slugify_brand_name
+from dataset_manager import atomic_write_text, read_metadata
 
 DEFAULT_REPO_URL = (
     "https://raw.githubusercontent.com/tanchez1236/autoparts-brands-logos-dataset/master"
@@ -52,21 +54,6 @@ def _slug_to_display_name(slug: str) -> str:
     return re.sub(r"[-_]+", " ", slug).title()
 
 
-def _normalize_display_name(value: str) -> str:
-    """Nombre visible: mayúscula al inicio de cada palabra, resto minúsculas."""
-    raw = re.sub(r"\s+", " ", str(value or "")).strip()
-    if not raw:
-        return ""
-    text = raw.lower()
-    text = re.sub(
-        r"(^|[\s\-/.&(\[])([a-záéíóúüñ])",
-        lambda match: match.group(1) + match.group(2).upper(),
-        text,
-    )
-    text = re.sub(r"^(\d+)([a-záéíóúüñ])", lambda match: match.group(1) + match.group(2).upper(), text)
-    return text
-
-
 def _load_name(slug: str, dataset_dir: Path) -> str:
     brand_dir = dataset_dir / slug
     if brand_dir.is_dir():
@@ -78,7 +65,7 @@ def _load_name(slug: str, dataset_dir: Path) -> str:
 
 
 def build_entry(slug: str, dataset_dir: Path, repo_url: str) -> dict:
-    name = _normalize_display_name(_load_name(slug, dataset_dir))
+    name = _load_name(slug, dataset_dir)
     base = repo_url.rstrip("/")
     return {
         "name": name,
@@ -150,7 +137,7 @@ def main() -> int:
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     json_text = json.dumps(entries, indent=2, ensure_ascii=False)
-    output_path.write_text(json_text + "\n", encoding="utf-8")
+    atomic_write_text(output_path, json_text + "\n")
 
     if not args.quiet:
         print(json_text)

@@ -37,6 +37,7 @@
   const createHint = $("#create-hint");
   const createFile = $("#create-file");
   const createSubmit = $("#create-submit");
+  const publishButton = $("#publish");
 
   const toasts = $("#toasts");
 
@@ -257,6 +258,23 @@
     }
   }
 
+  async function publishChanges() {
+    if (!confirm("¿Crear un commit y subir los cambios actuales a GitHub?")) return;
+
+    publishButton.disabled = true;
+    publishButton.textContent = "Publicando...";
+    try {
+      const result = await api("/api/publish", { method: "POST" });
+      const commit = result.commit ? ` · commit ${result.commit}` : "";
+      toast(`${result.branch} publicado${commit}`, "success");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      publishButton.disabled = false;
+      publishButton.textContent = "Publicar cambios";
+    }
+  }
+
   async function removeLogo(slug) {
     const brand = state.brands.find((item) => item.slug === slug);
     if (!brand) return;
@@ -317,6 +335,7 @@
   sizeButtons.forEach((button) => button.addEventListener("click", () => setSize(button.dataset.size)));
 
   $("#new-brand").addEventListener("click", openCreate);
+  publishButton.addEventListener("click", publishChanges);
 
   detailReplace.addEventListener("click", () => detailFile.click());
   detailRemoveLogo.addEventListener("click", () => state.detailSlug && removeLogo(state.detailSlug));

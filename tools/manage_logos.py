@@ -6,15 +6,18 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT_DIR / "tools"
 UTILS_DIR = ROOT_DIR / "scrapers" / "utils"
-if str(UTILS_DIR) not in sys.path:
-    sys.path.insert(0, str(UTILS_DIR))
+for path in (str(TOOLS_DIR), str(UTILS_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
 from cleaners import convert_file_to_png
-from downloader import (
+from dataset_manager import (
     ensure_brand_dir,
     read_metadata,
     slugify_brand_name,
+    sync_brand_list,
     update_brand_metadata,
 )
 
@@ -123,7 +126,8 @@ def save_brand_list(brand_list_path: Path, brands: list[str]) -> None:
 
 def add_brand_to_list(brand_list_path: Path, brand_name: str) -> bool:
     brands = load_brand_list(brand_list_path)
-    if brand_name in brands:
+    slug = slugify_brand_name(brand_name)
+    if slug in {slugify_brand_name(brand) for brand in brands}:
         return False
     brands.append(brand_name)
     save_brand_list(brand_list_path, sorted(brands, key=str.casefold))
@@ -176,9 +180,7 @@ def update_logo(
     convert_file_to_png(logo_path, target_path=logo_dest)
     update_brand_metadata(dataset_root, brand_name, source="manual", name=brand_name)
 
-    brand_added = add_brand_to_list(brand_list_path, brand_name)
-    if brand_added:
-        print(f"Marca '{brand_name}' agregada a {brand_list_path}")
+    sync_brand_list(dataset_root, brand_list_path)
 
     return slug, brand_dir
 

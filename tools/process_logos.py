@@ -19,7 +19,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import math
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -27,22 +26,20 @@ from pathlib import Path
 from PIL import Image
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT_DIR / "tools"
 UTILS_DIR = ROOT_DIR / "scrapers" / "utils"
-if str(UTILS_DIR) not in sys.path:
-    sys.path.insert(0, str(UTILS_DIR))
+for path in (str(TOOLS_DIR), str(UTILS_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from downloader import read_metadata, slugify_brand_name
+from dataset_manager import slugify_brand_name
 
 # Output sizes: (max_width, max_height) — thumbnail() preserves aspect ratio
 VARIANTS: dict[str, tuple[int, int] | None] = {
     "original": None,      # no resize — keep full resolution (upscaled if needed)
-    "optimized": (400, 400),
+    "optimized": (240, 240),
     "thumb": (100, 100),
 }
-
-# Originals smaller than this are upscaled so final assets are never blurry
-ORIGINAL_MIN_SIZE = (400, 400)
-
 
 # ---------------------------------------------------------------------------
 # Image helpers
@@ -106,17 +103,7 @@ def process_brand(brand_dir: Path, logos_dir: Path, slug: str, force: bool) -> b
     try:
         original_img = _load_png(source_path)
     except Exception as exc:
-        print(f"  [skip] {slug}: cannot open {source_path.name} — {exc}")
-        return False
-
-    # Upscale the source image once so every variant benefits from a crisp base
-    w, h = original_img.size
-    min_w, min_h = ORIGINAL_MIN_SIZE
-    if w < min_w or h < min_h:
-        scale = max(min_w / w, min_h / h)
-        new_w = max(math.ceil(w * scale), 1)
-        new_h = max(math.ceil(h * scale), 1)
-        original_img = original_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        raise RuntimeError(f"cannot open {source_path.name}: {exc}") from exc
 
     wrote_any = False
     for variant, max_size in VARIANTS.items():
@@ -129,7 +116,7 @@ def process_brand(brand_dir: Path, logos_dir: Path, slug: str, force: bool) -> b
             _save_png(img, dest)
             wrote_any = True
         except Exception as exc:
-            print(f"  [error] {slug}/{variant}: {exc}")
+            raise RuntimeError(f"{slug}/{variant}: {exc}") from exc
 
     return wrote_any
 
@@ -172,21 +159,28 @@ def main() -> int:
     processed = 0
     skipped = 0
 
+    failures = 0
     for brand_dir in brand_dirs:
         if not brand_dir.is_dir():
             print(f"  [warn] {brand_dir.name}: directory not found, skipping")
+            failures += 1
             continue
 
         slug = brand_dir.name
-        wrote = process_brand(brand_dir, logos_dir, slug, args.force)
+        try:
+            wrote = process_brand(brand_dir, logos_dir, slug, args.force)
+        except RuntimeError as exc:
+            print(f"  [error] {exc}")
+            failures += 1
+            continue
         if wrote:
             print(f"  ✓  {slug}")
             processed += 1
         else:
             skipped += 1
 
-    print(f"\nDone: {processed} processed, {skipped} skipped (already up-to-date or no source)")
-    return 0
+    print(f"\nDone: {processed} processed, {skipped} skipped, {failures} failed")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

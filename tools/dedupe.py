@@ -8,11 +8,13 @@ import imagehash
 from PIL import Image
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT_DIR / "tools"
 UTILS_DIR = ROOT_DIR / "scrapers" / "utils"
-if str(UTILS_DIR) not in sys.path:
-    sys.path.insert(0, str(UTILS_DIR))
+for path in (str(TOOLS_DIR), str(UTILS_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from downloader import read_metadata, write_metadata
+from dataset_manager import read_metadata, write_metadata
 
 
 def parse_args() -> argparse.Namespace:
@@ -52,8 +54,9 @@ def main() -> int:
                 image_path.unlink()
             removed_files += 1
 
-        metadata = read_metadata(brand_dir, brand_dir.name)
-        write_metadata(brand_dir, metadata.get("brand", brand_dir.name), set(metadata.get("sources", [])))
+        if not args.dry_run:
+            metadata = read_metadata(brand_dir, brand_dir.name)
+            write_metadata(brand_dir, metadata.get("brand", brand_dir.name), set(metadata.get("sources", [])))
 
     print(f"Duplicados detectados/eliminados: {removed_files}")
     return 0

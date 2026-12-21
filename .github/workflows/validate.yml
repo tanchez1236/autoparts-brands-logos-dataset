@@ -1,0 +1,26 @@
+name: Validate dataset
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p "test_*.py" -v
+      - run: python tools/generate_data.py --output /tmp/logos.json --quiet
+      - run: cmp data/logos.json /tmp/logos.json
+      - run: python tools/verify.py
+      - run: node --check tools/logo_manager/static/app.js

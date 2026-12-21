@@ -21,10 +21,12 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
 import webbrowser
+from contextlib import contextmanager
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
@@ -41,10 +43,12 @@ for path in (str(UTILS_DIR), str(TOOLS_DIR)):
 import generate_data  # noqa: E402
 import process_logos  # noqa: E402
 from cleaners import convert_file_to_png  # noqa: E402
-from downloader import (  # noqa: E402
+from dataset_manager import (  # noqa: E402
+    atomic_write_text,
     ensure_brand_dir,
     read_metadata,
     slugify_brand_name,
+    sync_brand_list,
     write_metadata,
 )
 
@@ -71,6 +75,99 @@ app.config["JSON_SORT_KEYS"] = False
 
 
 # ---------------------------------------------------------------------------
+# Git publishing
+# ---------------------------------------------------------------------------
+
+def _run_git(*args: str, allowed_codes: tuple[int, ...] = (0,), timeout: int = 60) -> subprocess.CompletedProcess[str]:
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ApiError(f"Git tardó demasiado en ejecutar '{args[0]}'.", 504) from exc
+    except OSError as exc:
+        raise ApiError(f"No se pudo ejecutar Git: {exc}", 500) from exc
+
+    if result.returncode not in allowed_codes:
+        detail = (result.stderr or result.stdout).strip()
+        raise ApiError(
+            f"Git {args[0]} falló{': ' + detail if detail else '.'}",
+            500,
+        )
+    return result
+
+
+def _run_python(*args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", *args],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ApiError(f"El proceso Python tardó demasiado en ejecutar '{args[0]}'.", 504) from exc
+    except OSError as exc:
+        raise ApiError(f"No se pudo ejecutar Python: {exc}", 500) from exc
+
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        raise ApiError(
+            f"Validación falló{': ' + detail if detail else '.'}",
+            500,
+        )
+    return result
+
+
+def _publish_changes() -> dict:
+    branch = _run_git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if branch == "HEAD":
+        raise ApiError("No se puede publicar desde una rama separada.", 409)
+
+    _sync_brand_list()
+    _run_python("tools/generate_data.py", "--quiet")
+    _run_python("tools/verify.py")
+    _run_git(
+        "add",
+        "-A",
+        "--",
+        "dataset",
+        "logos",
+        "brands-list.txt",
+        "data/logos.json",
+    )
+    staged_diff = _run_git("diff", "--cached", "--quiet", allowed_codes=(0, 1))
+    commit_hash = None
+
+    if staged_diff.returncode == 1:
+        _run_git("diff", "--cached", "--check")
+        _run_git(
+            "commit",
+            "-m",
+            "chore: update brand logos",
+            "-m",
+            "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",
+        )
+        commit_hash = _run_git("rev-parse", "--short", "HEAD").stdout.strip()
+
+    _run_git("push", "origin", "HEAD")
+    return {
+        "branch": branch,
+        "commit": commit_hash,
+        "published": True,
+    }
+
+
+# ---------------------------------------------------------------------------
 # brands-list.txt helpers
 # ---------------------------------------------------------------------------
 
@@ -78,10 +175,6 @@ def _load_brand_list() -> list[str]:
     if not BRANDS_FILE.exists():
         return []
     return [line.strip() for line in BRANDS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def _save_brand_list(brands: list[str]) -> None:
-    BRANDS_FILE.write_text("\n".join(brands) + "\n", encoding="utf-8")
 
 
 _listed_cache: tuple[float, dict[str, str]] = (0.0, {})
@@ -101,22 +194,11 @@ def _listed_names() -> dict[str, str]:
     return mapping
 
 
-def _add_to_brand_list(brand_name: str) -> bool:
-    brands = _load_brand_list()
-    if slugify_brand_name(brand_name) in {slugify_brand_name(b) for b in brands}:
-        return False
-    brands.append(brand_name)
-    _save_brand_list(sorted(brands, key=str.casefold))
-    return True
-
-
-def _remove_from_brand_list(slug: str) -> bool:
-    brands = _load_brand_list()
-    kept = [b for b in brands if slugify_brand_name(b) != slug]
-    if len(kept) == len(brands):
-        return False
-    _save_brand_list(kept)
-    return True
+def _sync_brand_list() -> dict[str, str]:
+    names = sync_brand_list(DATASET_DIR, BRANDS_FILE)
+    global _listed_cache
+    _listed_cache = (0.0, {})
+    return names
 
 
 # ---------------------------------------------------------------------------
@@ -158,11 +240,7 @@ def _image_size(path: Path) -> tuple[int, int] | None:
 
 
 def _all_slugs() -> list[str]:
-    slugs = {p.name for p in DATASET_DIR.iterdir() if p.is_dir()} if DATASET_DIR.is_dir() else set()
-    original_dir = LOGOS_DIR / "original"
-    if original_dir.is_dir():
-        slugs.update(p.stem for p in original_dir.glob("*.png"))
-    return sorted(slugs)
+    return sorted(p.name for p in DATASET_DIR.iterdir() if p.is_dir()) if DATASET_DIR.is_dir() else []
 
 
 def _serialize(slug: str, listed: dict[str, str] | None = None) -> dict:
@@ -204,11 +282,12 @@ def _write_logos_json() -> None:
     slugs = sorted(p.stem for p in original_dir.glob("*.png")) if original_dir.is_dir() else []
     entries = [generate_data.build_entry(slug, DATASET_DIR, REPO_URL) for slug in slugs]
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    DATA_FILE.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_text(DATA_FILE, json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
 
 
 def _publish(slugs: list[str]) -> None:
     """Regenera las variantes de los slugs indicados y reescribe data/logos.json."""
+    _sync_brand_list()
     for slug in slugs:
         brand_dir = DATASET_DIR / slug
         if brand_dir.is_dir():
@@ -255,6 +334,47 @@ def _touch_metadata(brand: str, slug: str) -> None:
     metadata = read_metadata(brand_dir, brand)
     sources = set(metadata.get("sources", [])) | {"manual"}
     write_metadata(brand_dir, brand, sources=sources, name=metadata.get("name") or brand)
+
+
+@contextmanager
+def _dataset_transaction(slug: str):
+    brand_dir = DATASET_DIR / slug
+    brand_existed = brand_dir.is_dir()
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        snapshot_dir = Path(tmp_dir)
+        brand_snapshot = snapshot_dir / "brand"
+        if brand_existed:
+            shutil.copytree(brand_dir, brand_snapshot)
+
+        file_snapshots: dict[Path, Path | None] = {}
+        tracked_files = [BRANDS_FILE, DATA_FILE]
+        tracked_files.extend(LOGOS_DIR / variant / f"{slug}.png" for variant in VARIANTS)
+        for index, path in enumerate(tracked_files):
+            snapshot = snapshot_dir / "files" / f"{index}"
+            if path.exists():
+                snapshot.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, snapshot)
+                file_snapshots[path] = snapshot
+            else:
+                file_snapshots[path] = None
+
+        try:
+            yield
+        except Exception:
+            if brand_existed:
+                shutil.rmtree(brand_dir, ignore_errors=True)
+                shutil.copytree(brand_snapshot, brand_dir)
+            elif brand_dir.exists():
+                shutil.rmtree(brand_dir, ignore_errors=True)
+
+            for path, snapshot in file_snapshots.items():
+                if snapshot is not None:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(snapshot, path)
+                elif path.exists():
+                    path.unlink()
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -336,20 +456,22 @@ def create_brand():
         if brand_dir.is_dir() or (LOGOS_DIR / "original" / f"{slug}.png").exists():
             raise ApiError(f"La marca '{name}' ya existe ({slug}).", 409)
 
-        brand_dir = ensure_brand_dir(DATASET_DIR, name)
-        if upload and upload.filename:
-            try:
+        with _dataset_transaction(slug):
+            brand_dir = ensure_brand_dir(DATASET_DIR, name)
+            if upload and upload.filename:
                 _save_upload(upload, brand_dir)
-            except ApiError:
-                # La marca recién creada no debe quedar a medias si la imagen falla
-                shutil.rmtree(brand_dir, ignore_errors=True)
-                raise
 
-        _touch_metadata(name, slug)
-        _add_to_brand_list(name)
-        _publish([slug])
+            _touch_metadata(name, slug)
+            _publish([slug])
 
     return jsonify(_serialize(slug)), 201
+
+
+@app.post("/api/publish")
+def publish():
+    with _lock:
+        result = _publish_changes()
+    return jsonify(result)
 
 
 @app.post("/api/brands/<slug>/logo")
@@ -363,9 +485,10 @@ def replace_logo(slug: str):
         if not brand_dir.is_dir():
             raise ApiError(f"La marca '{slug}' no existe.", 404)
 
-        _save_upload(upload, brand_dir)
-        _touch_metadata(slug, slug)
-        _publish([slug])
+        with _dataset_transaction(slug):
+            _save_upload(upload, brand_dir)
+            _touch_metadata(slug, slug)
+            _publish([slug])
 
     return jsonify(_serialize(slug))
 
@@ -379,11 +502,12 @@ def delete_logo(slug: str):
         if not any(brand_dir.glob("*.png")):
             raise ApiError("La marca no tiene logo.", 409)
 
-        for image in brand_dir.glob("*.png"):
-            image.unlink()
-        _remove_variants(slug)
-        _touch_metadata(slug, slug)
-        _write_logos_json()
+        with _dataset_transaction(slug):
+            for image in brand_dir.glob("*.png"):
+                image.unlink()
+            _remove_variants(slug)
+            _touch_metadata(slug, slug)
+            _write_logos_json()
 
     return jsonify(_serialize(slug))
 
@@ -396,11 +520,12 @@ def delete_brand(slug: str):
         if not exists:
             raise ApiError(f"La marca '{slug}' no existe.", 404)
 
-        if brand_dir.is_dir():
-            shutil.rmtree(brand_dir)
-        _remove_variants(slug)
-        _remove_from_brand_list(slug)
-        _write_logos_json()
+        with _dataset_transaction(slug):
+            if brand_dir.is_dir():
+                shutil.rmtree(brand_dir)
+            _remove_variants(slug)
+            _sync_brand_list()
+            _write_logos_json()
 
     return jsonify({"deleted": slug})
 

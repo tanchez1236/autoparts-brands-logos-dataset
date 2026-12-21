@@ -6,11 +6,13 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT_DIR / "tools"
 UTILS_DIR = ROOT_DIR / "scrapers" / "utils"
-if str(UTILS_DIR) not in sys.path:
-    sys.path.insert(0, str(UTILS_DIR))
+for path in (str(TOOLS_DIR), str(UTILS_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from downloader import read_metadata, write_metadata
+from dataset_manager import read_metadata, write_metadata
 
 
 def count_images(brand_dir: Path) -> int:
